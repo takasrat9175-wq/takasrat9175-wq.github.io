@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeniorStudio</title>
+<style>
+:root{--o:#f2701c;--ink:#1b1c1f;--mut:#646a73;--line:#e4e5e9;--bg:#fff7f0}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--o);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+header b{font-size:20px}header span{opacity:.9;font-size:14px}
+main{max-width:640px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:19px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;padding:12px 18px;font:600 16px system-ui;cursor:pointer;background:#000;color:#fff}
+.btn.o{background:var(--o)}.btn:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;font-weight:600;margin:14px 0 6px}
+select,textarea{width:100%;font:16px system-ui;padding:10px;border:1px solid #cfd2d8;border-radius:10px}
+textarea{min-height:120px}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row input{width:20px;height:20px}
+.who{display:flex;align-items:center;gap:12px}.who img{width:48px;height:48px;border-radius:50%}
+.mut{color:var(--mut);font-size:14px}.ok{color:#11804a;font-weight:600}.err{color:#c21d1d;font-weight:600}
+.hide{display:none}
+footer{text-align:center;margin:30px 0;font-size:14px}footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+<header><b>⚡ SeniorStudio</b><span>Schedule my own electrical-safety videos to TikTok</span></header>
+<main>
+  <div class="card" id="c-login">
+    <h2>1. Connect TikTok</h2>
+    <p class="mut">Sign in with the TikTok account that will receive the videos. SeniorStudio asks for: basic profile (user.info.basic) and posting videos (video.publish, video.upload).</p>
+    <button class="btn" id="login">Continue with TikTok</button>
+    <p id="login-msg" class="mut"></p>
+  </div>
+
+  <div class="card hide" id="c-post">
+    <h2>2. Post a video</h2>
+    <div class="who"><img id="avatar" alt=""><div>Posting to <b id="nick"></b><div class="mut" id="limit"></div></div></div>
+
+    <label for="video">Video</label>
+    <select id="video"></select>
+
+    <label for="title">Caption</label>
+    <textarea id="title" maxlength="2200"></textarea>
+
+    <label for="privacy">Who can view this video</label>
+    <select id="privacy"><option value="">Select…</option></select>
+
+    <label>Allow users to</label>
+    <div class="row"><input type="checkbox" id="comment"><span>Comment</span></div>
+    <div class="row"><input type="checkbox" id="duet"><span>Duet</span></div>
+    <div class="row"><input type="checkbox" id="stitch"><span>Stitch</span></div>
+
+    <label>Content disclosure</label>
+    <div class="row"><input type="checkbox" checked disabled><span>AI-generated content label (always on)</span></div>
+    <div class="row"><input type="checkbox" id="brand"><span>This video promotes a brand, product or service</span></div>
+    <div id="brand-opts" class="hide" style="margin-left:30px">
+      <div class="row"><input type="checkbox" id="b-own"><span>Your brand</span></div>
+      <div class="row"><input type="checkbox" id="b-paid"><span>Branded content (paid partnership)</span></div>
+    </div>
+
+    <p class="mut" id="declare">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank">Music Usage Confirmation</a>.</p>
+    <button class="btn o" id="post" disabled>Post to TikTok</button>
+    <p id="post-msg"></p>
+  </div>
+</main>
+<footer><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
+<script>
+{
+const HELPER='http://127.0.0.1:8765';
+const REDIRECT='https://takasrat9175-wq.github.io/callback.html';
+const KEYS={sandbox:'sbawgz9acq9ljnwohu',production:'awgfyxom8b4frfst'};
+const env=new URLSearchParams(location.search).get('env')||localStorage.getItem('ss_env')||'sandbox';
+const $=id=>document.getElementById(id);
+const api=async(path,body)=>{const r=await fetch(HELPER+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j};
+let creator=null;
+
+$('login').onclick=()=>{
+  const state=crypto.randomUUID();sessionStorage.setItem('ss_state',state);localStorage.setItem('ss_env',env);
+  const p=new URLSearchParams({client_key:KEYS[env],scope:'user.info.basic,video.publish,video.upload',response_type:'code',redirect_uri:REDIRECT,state});
+  location.href='https://www.tiktok.com/v2/auth/authorize/?'+p;
+};
+
+function showCreator(c){
+  creator=c;$('c-post').classList.remove('hide');
+  $('nick').textContent=c.creator_nickname||c.creator_username||'';
+  if(c.creator_avatar_url)$('avatar').src=c.creator_avatar_url;
+  $('limit').textContent=c.max_video_post_duration_sec?'Max video length '+c.max_video_post_duration_sec+'s':'';
+  for(const o of c.privacy_level_options||[]){const e=document.createElement('option');e.value=o;e.textContent={PUBLIC_TO_EVERYONE:'Everyone',MUTUAL_FOLLOW_FRIENDS:'Friends',FOLLOWER_OF_CREATOR:'Followers',SELF_ONLY:'Only me'}[o]||o;$('privacy').append(e)}
+  [['comment','comment_disabled'],['duet','duet_disabled'],['stitch','stitch_disabled']].forEach(([id,k])=>{if(c[k]){$(id).disabled=true;$(id).checked=false;$(id).nextElementSibling.textContent+=' (turned off in your TikTok settings)'}});
+  api('/videos').then(v=>{const s=$('video');s.innerHTML='<option value="">Select…</option>';v.forEach(x=>{const e=document.createElement('option');e.value=x.id;e.textContent=x.id.toUpperCase()+' ('+x.mb+' MB)';s.append(e)});window._v=v});
+}
+$('video').onchange=()=>{const v=(window._v||[]).find(x=>x.id===$('video').value);if(v){$('title').value=v.caption}check()};
+$('privacy').onchange=check;
+$('brand').onchange=()=>{$('brand-opts').classList.toggle('hide',!$('brand').checked);check()};
+['b-own','b-paid'].forEach(id=>$(id).onchange=()=>{if($('b-paid').checked&&$('privacy').value==='SELF_ONLY'){$('privacy').value=''}check()});
+function check(){const brandOk=!$('brand').checked||$('b-own').checked||$('b-paid').checked;
+  $('declare').innerHTML=$('b-paid').checked?"By posting, you agree to TikTok's <a href='https://www.tiktok.com/legal/page/global/bc-policy/en' target='_blank'>Branded Content Policy</a> and <a href='https://www.tiktok.com/legal/page/global/music-usage-confirmation/en' target='_blank'>Music Usage Confirmation</a>.":"By posting, you agree to TikTok's <a href='https://www.tiktok.com/legal/page/global/music-usage-confirmation/en' target='_blank'>Music Usage Confirmation</a>.";
+  $('post').disabled=!($('video').value&&$('privacy').value&&brandOk)}
+
+$('post').onclick=async()=>{
+  $('post').disabled=true;$('post-msg').className='mut';$('post-msg').textContent='Uploading… this can take a minute.';
+  try{
+    const r=await api('/post',{video:$('video').value,title:$('title').value,privacy_level:$('privacy').value,disable_comment:!$('comment').checked,disable_duet:!$('duet').checked,disable_stitch:!$('stitch').checked,brand_organic:$('b-own').checked,brand_content:$('b-paid').checked});
+    for(let i=0;i<40;i++){await new Promise(s=>setTimeout(s,3000));const s=await api('/status?id='+encodeURIComponent(r.publish_id));
+      $('post-msg').textContent='Status: '+(s.status||'processing');
+      if(s.status==='PUBLISH_COMPLETE'){$('post-msg').className='ok';$('post-msg').textContent='Posted ✓ It may take a few minutes to appear on your TikTok profile.';return}
+      if(s.status==='FAILED'){throw new Error(s.fail_reason||'failed')}}
+  }catch(e){$('post-msg').className='err';$('post-msg').textContent='Error: '+e.message;$('post').disabled=false}
+};
+
+(async()=>{
+  const q=new URLSearchParams(location.search);
+  if(q.get('error')){$('login-msg').className='err';$('login-msg').textContent='TikTok login cancelled: '+q.get('error_description');return}
+  if(q.get('code')){
+    if(q.get('state')!==sessionStorage.getItem('ss_state')){$('login-msg').className='err';$('login-msg').textContent='Login check failed (state mismatch). Please try again.';return}
+    history.replaceState(null,'',location.pathname);
+    $('login-msg').textContent='Connecting…';
+    try{const r=await api('/exchange',{code:q.get('code'),redirect_uri:REDIRECT,sandbox:env==='sandbox'});
+      $('login-msg').className='ok';$('login-msg').textContent='Connected ✓';$('login').textContent='Reconnect';showCreator(r.creator)}
+    catch(e){$('login-msg').className='err';$('login-msg').textContent='Could not connect: '+e.message}
+    return}
+  try{const c=await api('/creator');$('login-msg').className='ok';$('login-msg').textContent='Connected ✓';$('login').textContent='Reconnect';showCreator(c)}catch(e){}
+})();
+}
+</script>
+</body>
+</html>
