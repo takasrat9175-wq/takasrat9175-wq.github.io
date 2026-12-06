@@ -42,6 +42,7 @@ footer{text-align:center;margin:30px 0;font-size:14px}footer a{color:var(--mut)}
 
     <label for="video">Video</label>
     <select id="video"></select>
+    <video id="preview" class="hide" controls playsinline style="width:100%;max-height:420px;margin-top:8px;border-radius:10px;background:#000"></video>
 
     <label for="title">Caption</label>
     <textarea id="title" maxlength="2200"></textarea>
@@ -55,7 +56,7 @@ footer{text-align:center;margin:30px 0;font-size:14px}footer a{color:var(--mut)}
     <div class="row"><input type="checkbox" id="stitch"><span>Stitch</span></div>
 
     <label>Content disclosure</label>
-    <div class="row"><input type="checkbox" checked disabled><span>AI-generated content label (always on)</span></div>
+    <div class="row"><input type="checkbox" id="aigc" checked><span>Label as AI-generated content (on for videos made with AI images or voice)</span></div>
     <div class="row"><input type="checkbox" id="brand"><span>This video promotes a brand, product or service</span></div>
     <div id="brand-opts" class="hide" style="margin-left:30px">
       <div class="row"><input type="checkbox" id="b-own"><span>Your brand</span></div>
@@ -93,7 +94,7 @@ function showCreator(c){
   [['comment','comment_disabled'],['duet','duet_disabled'],['stitch','stitch_disabled']].forEach(([id,k])=>{if(c[k]){$(id).disabled=true;$(id).checked=false;$(id).nextElementSibling.textContent+=' (turned off in your TikTok settings)'}});
   api('/videos').then(v=>{const s=$('video');s.innerHTML='<option value="">Select…</option>';v.forEach(x=>{const e=document.createElement('option');e.value=x.id;e.textContent=x.id.toUpperCase()+' ('+x.mb+' MB)';s.append(e)});window._v=v});
 }
-$('video').onchange=()=>{const v=(window._v||[]).find(x=>x.id===$('video').value);if(v){$('title').value=v.caption}check()};
+$('video').onchange=()=>{const v=(window._v||[]).find(x=>x.id===$('video').value);if(v){$('title').value=v.caption;$('preview').src=HELPER+'/video?id='+encodeURIComponent(v.id);$('preview').classList.remove('hide')}else{$('preview').classList.add('hide')}check()};
 $('privacy').onchange=check;
 $('brand').onchange=()=>{$('brand-opts').classList.toggle('hide',!$('brand').checked);check()};
 ['b-own','b-paid'].forEach(id=>$(id).onchange=()=>{if($('b-paid').checked&&$('privacy').value==='SELF_ONLY'){$('privacy').value=''}check()});
@@ -104,7 +105,7 @@ function check(){const brandOk=!$('brand').checked||$('b-own').checked||$('b-pai
 $('post').onclick=async()=>{
   $('post').disabled=true;$('post-msg').className='mut';$('post-msg').textContent='Uploading… this can take a minute.';
   try{
-    const r=await api('/post',{video:$('video').value,title:$('title').value,privacy_level:$('privacy').value,disable_comment:!$('comment').checked,disable_duet:!$('duet').checked,disable_stitch:!$('stitch').checked,brand_organic:$('b-own').checked,brand_content:$('b-paid').checked});
+    const r=await api('/post',{video:$('video').value,title:$('title').value,privacy_level:$('privacy').value,disable_comment:!$('comment').checked,disable_duet:!$('duet').checked,disable_stitch:!$('stitch').checked,brand_organic:$('b-own').checked,brand_content:$('b-paid').checked,is_aigc:$('aigc').checked});
     for(let i=0;i<40;i++){await new Promise(s=>setTimeout(s,3000));const s=await api('/status?id='+encodeURIComponent(r.publish_id));
       $('post-msg').textContent='Status: '+(s.status||'processing');
       if(s.status==='PUBLISH_COMPLETE'){$('post-msg').className='ok';$('post-msg').textContent='Posted ✓ It may take a few minutes to appear on your TikTok profile.';return}
